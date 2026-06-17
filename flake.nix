@@ -1,8 +1,15 @@
 {
-  description = "waylandcraft dev shell";
+  description = "waylandcraft nix flake";
 
   inputs = {
+    systems.url = "github:nix-systems/default-linux";
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+
+    flake-utils = {
+      url = "github:numtide/flake-utils";
+      inputs.systems.follows = "systems";
+    };
+
     rust-overlay = {
       url = "github:oxalica/rust-overlay";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -13,98 +20,84 @@
     {
       self,
       nixpkgs,
+      flake-utils,
       rust-overlay,
+      ...
     }:
-    let
-      system = "x86_64-linux";
-      pkgs = import nixpkgs {
-        inherit system;
-        overlays = [ rust-overlay.overlays.default ];
-      };
-      rust = pkgs.rust-bin.stable.latest.default;
-    in
-    {
-      devShells.${system}.default = pkgs.mkShell {
-        nativeBuildInputs = with pkgs; [
-          # rust
-          rust
-          pkg-config
+    flake-utils.lib.eachDefaultSystem (
+      system:
+      let
+        overlays = [ (import rust-overlay) ];
 
-          # java
-          jdk25
-          gradle
+        pkgs = import nixpkgs { inherit system overlays; };
 
-          # for resvg / text rendering
-          cmake
-        ];
+        lib = pkgs.lib;
+        mkShell = pkgs.mkShell;
+        stdenv = pkgs.stdenv;
 
-        buildInputs = with pkgs; [
-          # wayland / drm / input libs (smithay dependencies)
-          wayland
-          libxkbcommon
-          libdrm
-          libinput
-          udev
-          seatd
-          mesa # egl/gbm
+        rust = pkgs.rust-bin.stable.latest.default;
+        java-dev = pkgs.jdk25;
+      in
+      {
+        devShells.default = mkShell rec {
+          nativeBuildInputs = with pkgs; [
+            # rust
+            rust
+            pkg-config
 
-          # x11 libs (minecraft / glfw)
-          libx11
-          libxcursor
-          libxrandr
-          libxinerama
-          libxi
-          libxext
-          libxxf86vm
+            # java
+            java-dev
+            gradle_9
 
-          # opengl / rendering
-          libGL
-          vulkan-loader
+            # for resvg / text rendering
+            cmake
+          ];
 
-          # audio (minecraft / openal)
-          openal
-          libpulseaudio
-          alsa-lib
-          flac
+          buildInputs = with pkgs; [
+            # wayland / drm / input libs (smithay dependencies)
+            wayland
+            libxkbcommon
+            libdrm
+            libinput
+            udev
+            seatd
+            mesa # egl/gbm
 
-          # misc
-          fontconfig
-          freetype
-        ];
+            # x11 libs (minecraft / glfw)
+            libx11
+            libxcursor
+            libxrandr
+            libxinerama
+            libxi
+            libxext
+            libxxf86vm
 
-        LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath [
-          pkgs.wayland
-          pkgs.libxkbcommon
-          pkgs.libdrm
-          pkgs.libinput
-          pkgs.udev
-          pkgs.seatd
-          pkgs.mesa
-          pkgs.libGL
-          pkgs.vulkan-loader
-          pkgs.libx11
-          pkgs.libxcursor
-          pkgs.libxrandr
-          pkgs.libxinerama
-          pkgs.libxi
-          pkgs.libxext
-          pkgs.libxxf86vm
-          pkgs.openal
-          pkgs.libpulseaudio
-          pkgs.alsa-lib
-          pkgs.flac
-          pkgs.fontconfig
-          pkgs.freetype
-        ];
+            # opengl / rendering
+            libGL
+            vulkan-loader
 
-        JAVA_HOME = "${pkgs.jdk25}";
+            # audio (minecraft / openal)
+            openal
+            libpulseaudio
+            alsa-lib
+            flac
 
-        shellHook = ''
-          echo "waylandcraft dev shell"
-          echo "  rust: $(rustc --version)"
-          echo "  java: $(java --version 2>&1 | head -1)"
-          echo "  gradle: $(gradle --version 2>/dev/null | grep '^Gradle')"
-        '';
-      };
-    };
+            # misc
+            fontconfig
+            freetype
+          ];
+
+          LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath buildInputs;
+
+          JAVA_HOME = "${java-dev}";
+
+          shellHook = ''
+            echo "waylandcraft dev shell"
+            echo "  rust: $(rustc --version)"
+            echo "  java: $(java --version 2>&1 | head -1)"
+            echo "  gradle: $(gradle --version 2>/dev/null | grep '^Gradle')"
+          '';
+        };
+      }
+    );
 }
