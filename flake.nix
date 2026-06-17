@@ -51,6 +51,9 @@
 
             # for resvg / text rendering
             cmake
+
+            # XWayland Support
+            xwayland-satellite
           ];
 
           buildInputs = with pkgs; [
@@ -85,11 +88,11 @@
             # misc
             fontconfig
             freetype
+            flite
           ];
 
-          LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath buildInputs;
-
           JAVA_HOME = "${java-dev}";
+          LD_LIBRARY_PATH = lib.makeLibraryPath buildInputs;
 
           shellHook = ''
             echo "waylandcraft dev shell"
